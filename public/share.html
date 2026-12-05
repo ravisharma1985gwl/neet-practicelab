@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Practice paper</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Inter", system-ui, sans-serif; color: #111; line-height: 1.5; margin: 0; background: #eef0f5; }
+  .bar { position: sticky; top: 0; background: #0f1530; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+  .bar button { background: #6366f1; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .sheet { background: #fff; max-width: 820px; margin: 20px auto; padding: 28px max(18px, 4vw); box-shadow: 0 4px 24px rgba(0,0,0,.08); border-radius: 10px; }
+  h1 { margin: 0 0 4px; font-size: 22px; color: #1e1b4b; } .sub { color: #555; font-size: 14px; margin-bottom: 18px; }
+  h2 { font-size: 16px; margin: 20px 0 8px; padding: 4px 10px; border-left: 5px solid #4f46e5; background: #f3f4f9; }
+  .q { margin: 0 0 14px; break-inside: avoid; } .stem { white-space: pre-wrap; } .stem-hi { white-space: pre-wrap; color: #334155; margin-top: 3px; } .n { font-weight: 700; margin-right: 4px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 4px 0 0 18px; }
+  .opt-hi { color: #475569; font-size: 13.5px; }
+  @media (max-width: 600px) { .opts { grid-template-columns: 1fr; } }
+  .sol { background: #f7f8fc; border-left: 3px solid #a5b4fc; padding: 6px 10px; margin-top: 4px; white-space: pre-wrap; font-size: 14px; }
+  .ans { font-weight: 700; color: #065f46; } .err { text-align: center; padding: 60px 20px; color: #555; }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { box-shadow: none; margin: 0; } }
+</style>
+</head>
+<body>
+<div class="bar"><span>Shared practice paper</span><button onclick="window.print()">⬇ Save as PDF / Print</button></div>
+<div class="sheet" id="doc">Loading…</div>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+(async () => {
+  const token = location.hash.slice(1);
+  const res = await fetch(`/api/public/share/${encodeURIComponent(token)}`);
+  const doc = document.getElementById("doc");
+  if (!res.ok) { doc.innerHTML = `<div class="err"><h2 style="border:0;background:none">This link is no longer active</h2><p>Ask your teacher for a new link.</p></div>`; return; }
+  const p = await res.json();
+  document.title = p.title;
+  const subjects = [...new Set(p.questions.map((q) => q.subject))];
+  let n = 0;
+  const optHtml = (q, k) => {
+    const en = q.options?.[k] || "";
+    const hi = q.optionsHi?.[k] || "";
+    const showHi = hi && hi.trim() !== en.trim();
+    return `<div>(${k}) ${esc(en)}${showHi ? `<div class="opt-hi">${esc(hi)}</div>` : ""}</div>`;
+  };
+  doc.innerHTML = `<h1>${esc(p.title)}</h1><div class="sub">${esc(p.studentName)} · Roll ${esc(p.roll)} · ${p.questions.length} questions · +4 / −1 / 0${p.includeKey ? " · with answer key" : ""}</div>` +
+    subjects.map((s) => `<h2>${esc(s)}</h2>` + p.questions.filter((q) => q.subject === s).map((q) => `<div class="q"><div class="stem"><span class="n">${++n}.</span>${esc(q.question)}</div>
+      ${q.questionHi ? `<div class="stem-hi">${esc(q.questionHi)}</div>` : ""}
+      <div class="opts">${["A", "B", "C", "D"].map((k) => optHtml(q, k)).join("")}</div>
+      ${p.includeKey ? `<div style="margin-top:4px"><span class="ans">Answer: (${esc(q.correct)})</span></div>
+        <div class="sol"><b>Solution:</b> ${esc(q.solution)}${q.solutionHi ? `\n<b>हल:</b> ${esc(q.solutionHi)}` : ""}</div>
+        <div class="sol"><b>Explanation:</b> ${esc(q.explanation)}${q.explanationHi ? `\n<b>व्याख्या:</b> ${esc(q.explanationHi)}` : ""}</div>` : ""}</div>`).join("")).join("");
+})();
+</script>
+</body>
+</html>

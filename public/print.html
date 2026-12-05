@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Practice paper</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Inter", system-ui, sans-serif; color: #111; font-size: 11.5pt; line-height: 1.45; margin: 0; background: #eef0f5; }
+  .sheet { background: #fff; max-width: 210mm; margin: 20px auto; padding: 16mm 14mm; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  .bar { position: sticky; top: 0; background: #0f1530; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; z-index: 5; font-size: 14px; }
+  .bar button { background: #6366f1; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  header { border-bottom: 2.5px solid #1e1b4b; padding-bottom: 10px; margin-bottom: 12px; }
+  header h1 { margin: 0; font-size: 18pt; color: #1e1b4b; }
+  header .sub { color: #555; font-size: 10pt; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 14px; font-size: 10pt; margin: 10px 0; }
+  .meta b { display: block; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .05em; color: #666; font-weight: 600; }
+  .instr { border: 1px solid #ccd; background: #f7f8fc; border-radius: 6px; padding: 8px 12px; font-size: 9.5pt; margin-bottom: 14px; }
+  .instr ul { margin: 4px 0 0 16px; padding: 0; }
+  h2 { font-size: 13pt; margin: 18px 0 8px; padding: 4px 10px; border-left: 5px solid var(--c, #4f46e5); background: #f3f4f9; break-after: avoid; }
+  .q { break-inside: avoid; margin: 0 0 12px; }
+  .q .stem { white-space: pre-wrap; }
+  .q .stem-hi { white-space: pre-wrap; color: #333; margin-top: 3px; }
+  .q .n { font-weight: 700; margin-right: 4px; }
+  .q .tag { font-size: 8.5pt; color: #777; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 4px 0 0 18px; }
+  .opts.long { grid-template-columns: 1fr; }
+  .opt-hi { color: #444; font-size: 10.5pt; }
+  .keytbl { border-collapse: collapse; width: 100%; margin-bottom: 14px; font-size: 10pt; }
+  .keytbl td { border: 1px solid #ccd; padding: 4px 6px; text-align: center; }
+  .keytbl td.h { background: #f3f4f9; font-weight: 700; }
+  .sol { background: #f7f8fc; border-left: 3px solid #a5b4fc; padding: 6px 10px; margin-top: 4px; white-space: pre-wrap; font-size: 10.5pt; }
+  .ans { font-weight: 700; color: #065f46; }
+  footer { margin-top: 18px; border-top: 1px solid #ccd; padding-top: 6px; font-size: 8.5pt; color: #777; text-align: center; }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="bar"><span id="barTitle">Preparing…</span><button onclick="window.print()">⬇ Save as PDF / Print</button></div>
+<div class="sheet" id="doc">Loading…</div>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SUBJ = ["Physics", "Chemistry", "Zoology", "Botany"];
+const COL = { Physics: "#2563eb", Chemistry: "#d97706", Zoology: "#db2777", Botany: "#059669" };
+const params = new URLSearchParams(location.search);
+const type = params.get("type") === "key" ? "key" : "paper";
+
+(async () => {
+  const res = await fetch(`/api/analyses/${params.get("a")}`);
+  if (!res.ok) { document.getElementById("doc").textContent = "Analysis not found."; return; }
+  const a = await res.json();
+  // Approved practice only, ordered by subject then original question number.
+  const items = [];
+  for (const s of SUBJ) for (const q of a.questions.filter((x) => x.subject === s)) for (const p of q.practice || []) if (p.status === "approved") items.push({ ...p, subject: s, chapter: q.chapter, origin: q.number });
+  items.forEach((p, i) => (p.n = i + 1));
+  const title = type === "key" ? "Answer Key & Detailed Solutions" : "Personalized Practice Paper";
+  document.title = `${a.studentName} – ${title}`;
+  document.getElementById("barTitle").textContent = `${title} · ${items.length} questions`;
+  const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const head = `<header><h1>${title}</h1><div class="sub">Generated from: ${esc(a.testName)} · targeted at the student's incorrect and unattempted questions</div>
+    <div class="meta"><div><b>Student</b>${esc(a.studentName)}</div><div><b>Roll no.</b>${esc(a.roll)}</div><div><b>Batch</b>${esc(a.batch || "—")}</div><div><b>Date</b>${date}</div>
+    <div><b>Questions</b>${items.length}</div><div><b>Maximum marks</b>${items.length * 4}</div><div><b>Marking</b>+4 / −1 / 0</div><div><b>Suggested time</b>${Math.ceil(items.length * 1.1)} min</div></div></header>`;
+  const groups = SUBJ.map((s) => [s, items.filter((p) => p.subject === s)]).filter(([, l]) => l.length);
+  const optHtml = (p, k) => {
+    const en = p.options?.[k] || "";
+    const hi = p.optionsHi?.[k] || "";
+    const showHi = hi && hi.trim() !== en.trim();
+    return `<div>(${k}) ${esc(en)}${showHi ? `<div class="opt-hi">${esc(hi)}</div>` : ""}</div>`;
+  };
+  let body = "";
+  if (!items.length) body = `<p>No approved questions yet. Approve questions in the Review tab, then download again.</p>`;
+  else if (type === "paper") {
+    body = `<div class="instr"><b>Instructions</b><ul><li>Each question has four options with exactly one correct answer (English & हिन्दी).</li><li>+4 for each correct answer, −1 for each incorrect answer, 0 if unanswered.</li><li>These questions target concepts from your test that need strengthening.</li></ul></div>` +
+      groups.map(([s, l]) => `<h2 style="--c:${COL[s]}">${s}</h2>` + l.map((p) => {
+        const long = Object.values(p.options).some((o) => o.length > 38) || Object.values(p.optionsHi || {}).some((o) => o.length > 38);
+        return `<div class="q"><div class="stem"><span class="n">${p.n}.</span>${esc(p.question)}</div>
+          ${p.questionHi ? `<div class="stem-hi">${esc(p.questionHi)}</div>` : ""}
+          <div class="opts ${long ? "long" : ""}">${["A", "B", "C", "D"].map((k) => optHtml(p, k)).join("")}</div></div>`;
+      }).join("")).join("");
+  } else {
+    const rows = [];
+    for (let i = 0; i < items.length; i += 10) {
+      const slice = items.slice(i, i + 10);
+      rows.push(`<tr><td class="h">Q</td>${slice.map((p) => `<td class="h">${p.n}</td>`).join("")}</tr><tr><td class="h">Ans</td>${slice.map((p) => `<td>${p.correct}</td>`).join("")}</tr>`);
+    }
+    body = `<table class="keytbl">${rows.join("")}</table>` +
+      groups.map(([s, l]) => `<h2 style="--c:${COL[s]}">${s}</h2>` + l.map((p) => `<div class="q"><div class="stem"><span class="n">${p.n}.</span>${esc(p.question)}</div>
+        ${p.questionHi ? `<div class="stem-hi">${esc(p.questionHi)}</div>` : ""}
+        <div class="opts">${["A", "B", "C", "D"].map((k) => optHtml(p, k)).join("")}</div>
+        <div style="margin-top:4px"><span class="ans">Answer: (${p.correct})</span> <span class="tag">· ${esc(p.chapter)} · based on test Q${p.origin}</span></div>
+        <div class="sol"><b>Solution:</b> ${esc(p.solution)}${p.solutionHi ? `\n<b>हल:</b> ${esc(p.solutionHi)}` : ""}</div>
+        <div class="sol"><b>Explanation:</b> ${esc(p.explanation)}${p.explanationHi ? `\n<b>व्याख्या:</b> ${esc(p.explanationHi)}` : ""}</div></div>`).join("")).join("");
+  }
+  document.getElementById("doc").innerHTML = head + body + `<footer>NEET PracticeLab · AI-generated, independently verified and teacher-approved · ${esc(a.studentName)} (${esc(a.roll)})</footer>`;
+  if (items.length && params.get("auto") !== "0") setTimeout(() => window.print(), 400);
+})();
+</script>
+</body>
+</html>
